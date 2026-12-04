@@ -156,17 +156,15 @@ db.collection("requests").add({type,email,message,createdAt:TS()}).then(()=>{clo
 function start(){$("#v-land").classList.remove("on");$("#v-dash").classList.add("on");$("#nav").classList.add("on");
  unsub&&unsub();unsub=db.doc("accounts/"+id).onSnapshot(s=>{acct=s.data();if(!acct||acct.status!=="active")return logout("Your account is not active. Contact support.");$("#uname").textContent=acct.name||"Miner"},()=>{});
  db.collection("broadcasts").orderBy("createdAt","desc").limit(15).onSnapshot(s=>{bcast=s.docs.map(d=>d.data());badge()},()=>{});loadPrice();loadChart();txUnsub&&txUnsub();txUnsub=db.collection("accounts/"+id+"/tx").orderBy("createdAt","desc").limit(50).onSnapshot(s=>{txs=s.docs.map(d=>d.data());renderTx()},()=>{})}
-function earned(now){const a=acct.activatedAt.toMillis(),u=acct.upgradedAt?acct.upgradedAt.toMillis():null,e1=Math.min(a+30*D,u??Infinity,now);let e=Math.max(0,e1-a)/D*500;if(u&&now>u)e+=(now-u)/D*1000;return e}
-function tick(){if(!acct||!acct.activatedAt)return;const n=Date.now(),a=acct.activatedAt.toMillis(),u=acct.upgradedAt?acct.upgradedAt.toMillis():null,v2=u&&n>u,done=!v2&&n>a+30*D,rate=v2?1000:500,
- bal=Math.max(0,earned(n)-(acct.spent||0)),f=done?1:((n-(v2?u:a))%D)/D,h=new Date().getHours();
+function earned(now){const a=acct.activatedAt.toMillis(),u=acct.upgradedAt?acct.upgradedAt.toMillis():null,fz=acct.freezeAt?acct.freezeAt.toMillis():Infinity,e1=Math.min(fz,u??Infinity,now);let e=Math.max(0,e1-a-(acct.pausedMs||0))/D*500;if(u&&now>u)e+=(now-u)/D*1000;return e}
+function tick(){if(!acct||!acct.activatedAt)return;const n=Date.now(),a=acct.activatedAt.toMillis(),u=acct.upgradedAt?acct.upgradedAt.toMillis():null,v2=u&&n>u,hold=!v2&&!!acct.upgradeRequired,rate=v2?1000:500,
+ bal=Math.max(0,earned(n)-(acct.spent||0)),f=hold?0:v2?((n-u)%D)/D:((n-a-(acct.pausedMs||0))%D)/D,h=new Date().getHours();
  $("#greet").textContent=h<12?"Good Morning,":h<17?"Good Afternoon,":"Good Evening,";
- $("#bal").textContent=ngn(bal);$("#btc").textContent="≈ "+(btcNgn?(bal/btcNgn).toFixed(10):"—")+" BTC";$("#today").textContent="+"+ngn(done?0:rate*f)+" (Today)";
- $("#rate").textContent="₦"+rate;$("#stat").textContent=done?"Cycle complete":"Mining";$("#earned").textContent=ngn(earned(n));
- $("#pbar").style.width=(f*100)+"%";$("#ppct").textContent=Math.floor(f*100)+"%";const left=Math.ceil((1-f)*D/6e4);$("#pnote").textContent=done?"Upgrade to continue":"Next credit cycle in "+Math.floor(left/60)+"h "+left%60+"m";
- $("#banner").innerHTML=done?`<div class="card" style="border-color:var(--lime)"><b>30-day cycle complete</b><p class="mu" style="margin:6px 0 12px">Upgrade to version 2.0.1 for ₦20,000 and mine ₦1,000 every day.</p><button class="btn l" id="upg">Upgrade now</button></div>`:""}
+ $("#bal").textContent=ngn(bal);$("#btc").textContent="≈ "+(btcNgn?(bal/btcNgn).toFixed(10):"—")+" BTC";$("#today").textContent="+"+ngn(hold?0:rate*f)+" (Today)";
+ $("#rate").textContent="₦"+rate;$("#stat").textContent=hold?"Paused · upgrade required":"Mining";$("#earned").textContent=ngn(earned(n));
+ $("#pbar").style.width=(f*100)+"%";$("#ppct").textContent=Math.floor(f*100)+"%";const left=Math.ceil((1-f)*D/6e4);$("#pnote").textContent=hold?"Upgrade to continue mining":"Next credit cycle in "+Math.floor(left/60)+"h "+left%60+"m";
+ $("#banner").innerHTML=hold?`<div class="card" style="border-color:var(--lime)"><b>Upgrade required</b><p class="mu" style="margin:6px 0 12px">Your daily mining is paused. Upgrade to version 2.0.1 (₦20,000) to continue and mine ₦1,000 every day. Contact HashBank to upgrade.</p><button class="btn l" data-m="faq">Contact us</button></div>`:""}
 setInterval(tick,1000);
-$("#banner").addEventListener("click",e=>{if(!e.target.closest("#upg"))return;const ref="UP"+Date.now();
- PaystackPop.setup({key:PAYSTACK_PK,email:acct.email,amount:2e6,currency:"NGN",ref,metadata:{upgrade:id},callback:r=>{db.collection("upgrades").doc(ref).set({accountId:id,email:acct.email,amount:20000,status:"paid_unverified",createdAt:TS()});toast("Payment received. We will confirm and activate your upgrade.")},onClose(){}}).openIframe()});
 function logout(m){localStorage.removeItem("hb_id");unsub&&unsub();id=acct=null;$("#v-dash").classList.remove("on");$("#nav").classList.remove("on");$("#v-land").classList.add("on");closeSheet();m&&toast(m)}
 /* NAV / MENU / NOTIFICATIONS */
 $$("#nav button").forEach(b=>b.onclick=()=>{$$("#nav button").forEach(x=>x.classList.toggle("on",x===b));const t=b.dataset.t;if(t==="wallet")wallet();else if(t==="history")history();else if(t==="mining")$("#mining").scrollIntoView({behavior:"smooth"});else scrollTo({top:0,behavior:"smooth"})});
